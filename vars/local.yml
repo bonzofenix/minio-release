@@ -1,0 +1,4 @@
+azs: [z1]
+vm_type: default
+disk_type: default
+network: default

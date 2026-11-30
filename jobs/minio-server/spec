@@ -1,0 +1,11 @@
+---
+name: minio-server
+
+templates: 
+  bpm.yml.erb: config/bpm.yml
+
+
+packages: 
+- silo
+
+properties: {}

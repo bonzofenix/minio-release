@@ -1,0 +1,10 @@
+processes:
+- name: minio-server
+  executable: /var/vcap/packages/silo/bin/silo
+  args:
+  - server
+  - /var/vcap/store/minio-server
+  - --address=:9000
+  - --console-address=:9001
+  - --certs-dir=/var/vcap/data/minio-server/certs
+  persistent_disk: true

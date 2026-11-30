@@ -1,0 +1,5 @@
+check process minio-server
+  with pidfile /var/vcap/sys/run/bpm/minio-server/minio-server.pid
+  start program "/var/vcap/jobs/bpm/bin/bpm start minio-server"
+  stop program "/var/vcap/jobs/bpm/bin/bpm stop minio-server"
+  group vcap
