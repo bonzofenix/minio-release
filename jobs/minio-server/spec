@@ -8,6 +8,10 @@ templates:
 packages: 
 - silo
 
+provides:
+- name: minio
+  type: minio
+
 properties: 
   root_user:
     default: admin

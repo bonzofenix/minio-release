@@ -20,3 +20,9 @@ s3_status() {
   run s3_status minioadmin minioadmin
   [ "$output" = "403" ]
 }
+
+@test "smoke-tests errand passes" {
+  run bosh -d minio run-errand smoke-tests
+  echo "$output" >&3
+  [ "$status" -eq 0 ]
+}

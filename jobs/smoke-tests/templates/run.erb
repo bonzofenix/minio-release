@@ -1,0 +1,43 @@
+#!/bin/bash
+# smoke-tests errand: push test-app to CF and verify it reaches MinIO.
+set -euo pipefail
+
+export PATH=/var/vcap/packages/cf-cli/bin:$PATH
+export CF_HOME=/var/vcap/data/smoke-tests/cf-home
+mkdir -p "$CF_HOME"
+
+API=<%= p("cf_api").to_json %>
+ORG=<%= p("org").to_json %>
+SPACE=<%= p("space").to_json %>
+APP=<%= p("app_name").to_json %>
+MINIO_IP=<%= link("minio").instances.first.address.to_json %>
+MINIO_URL="http://${MINIO_IP}:<%= p("minio_port") %>"
+DOMAIN=${API#*://api.}
+ASG=minio-smoke
+SKIP_SSL=<%= p("cf_skip_ssl_validation") ? "--skip-ssl-validation" : "" %>
+CURL_K=<%= p("cf_skip_ssl_validation") ? "-k" : "" %>
+
+cleanup() { cf delete "$APP" -f -r || true; }
+trap cleanup EXIT
+
+cf api "$API" $SKIP_SSL
+cf auth <%= p("cf_username").to_json %> <%= p("cf_password").to_json %>
+cf create-space "$SPACE" -o "$ORG"
+cf target -o "$ORG" -s "$SPACE"
+
+# App containers are firewalled: allow egress to MinIO only.
+asg_file=$(mktemp)
+echo "[{\"protocol\":\"tcp\",\"destination\":\"${MINIO_IP}\",\"ports\":\"<%= p("minio_port") %>\"}]" > "$asg_file"
+cf create-security-group "$ASG" "$asg_file" || cf update-security-group "$ASG" "$asg_file"
+cf bind-security-group "$ASG" "$ORG" --space "$SPACE" --lifecycle running
+
+cf push "$APP" -p /var/vcap/packages/test-app/bin -b binary_buildpack \
+  -c ./test-app -m 64M -k 256M --no-start
+cf set-env "$APP" MINIO_URL "$MINIO_URL"
+cf start "$APP"
+
+body=$(curl -sS $CURL_K --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors \
+  "https://${APP}.${DOMAIN}/")
+echo "app says: ${body}"
+[ "$body" = "minio ok" ] || { echo "FAIL: expected 'minio ok'"; exit 1; }
+echo PASS

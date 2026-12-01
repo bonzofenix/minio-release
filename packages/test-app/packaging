@@ -1,0 +1,8 @@
+set -e
+export GOROOT=/var/vcap/packages/golang
+export PATH=$GOROOT/bin:$PATH
+export GOCACHE=$(mktemp -d) GOPATH=$(mktemp -d) CGO_ENABLED=0
+
+mkdir -p ${BOSH_INSTALL_TARGET}/bin
+cd test-app
+go build -o ${BOSH_INSTALL_TARGET}/bin/test-app .

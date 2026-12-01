@@ -1,3 +1,9 @@
+cf-cli/cf8-cli_8.19.0_linux_x86-64.tgz:
+  size: 9877102
+  sha: sha256:98268ab3134bb3a1c97ffce797b4e6d35590a82e006cd098ad7a29f0a5cae7d8
+golang/go1.27.4.linux-amd64.tar.gz:
+  size: 70680823
+  sha: sha256:7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 silo/silo_20261112000000.0.0_linux_amd64.tar.gz:
   size: 36913866
   sha: sha256:378adce81515d31d48d8ac9b79effc62980e964c470fb06cc3ee8984786c2f4d

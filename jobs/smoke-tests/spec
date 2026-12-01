@@ -1,0 +1,41 @@
+---
+name: smoke-tests
+
+description: >
+  Errand. Pushes test-app to Cloud Foundry and checks that the app can
+  reach MinIO through the CF network (app -> ASG -> minio-server).
+
+templates:
+  run.erb: bin/run
+
+packages:
+- test-app
+- cf-cli
+
+consumes:
+- name: minio
+  type: minio
+
+properties:
+  cf_api:
+    description: CF API URL, e.g. https://api.10.245.0.34.sslip.io
+  cf_username:
+    description: CF user allowed to create spaces and security groups
+    default: admin
+  cf_password:
+    description: Password for cf_username
+  cf_skip_ssl_validation:
+    description: Skip TLS validation against the CF API and app route
+    default: true
+  org:
+    description: CF org to push the test app into
+    default: system
+  space:
+    description: CF space created for the test app
+    default: minio-smoke
+  app_name:
+    description: Name and route host of the pushed app
+    default: minio-probe
+  minio_port:
+    description: Port MinIO's S3 API listens on
+    default: 9000

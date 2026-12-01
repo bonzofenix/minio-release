@@ -1,0 +1,5 @@
+---
+name: cf-cli
+
+files:
+- cf-cli/cf8-cli_*_linux_x86-64.tgz

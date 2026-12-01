@@ -1,0 +1,4 @@
+set -e
+mkdir -p ${BOSH_INSTALL_TARGET}/bin
+tar xzf cf-cli/cf8-cli_*_linux_x86-64.tgz -C ${BOSH_INSTALL_TARGET}/bin cf8
+ln -s cf8 ${BOSH_INSTALL_TARGET}/bin/cf
