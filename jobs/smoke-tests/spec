@@ -36,6 +36,3 @@ properties:
   app_name:
     description: Name and route host of the pushed app
     default: minio-probe
-  minio_port:
-    description: Port MinIO's S3 API listens on
-    default: 9000

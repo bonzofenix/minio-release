@@ -11,8 +11,13 @@ packages:
 provides:
 - name: minio
   type: minio
+  properties:
+  - port
 
 properties: 
+  port:
+    default: 9000
+    description: Port for MinIO's S3 API
   root_user:
     default: admin
     description: root access key
