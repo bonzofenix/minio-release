@@ -8,3 +8,6 @@ processes:
   - --console-address=:9001
   - --certs-dir=/var/vcap/data/minio-server/certs
   persistent_disk: true
+  env:
+    MINIO_ROOT_USER: <%= p("root_user") %>
+    MINIO_ROOT_PASSWORD: <%= p("root_password") %>

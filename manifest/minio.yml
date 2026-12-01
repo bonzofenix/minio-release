@@ -33,3 +33,9 @@ instance_groups:
     release: bpm
   - name: minio-server
     release: minio
+    properties:
+      root_password: ((minio_root_password))
+
+variables:
+- name: minio_root_password
+  type: password

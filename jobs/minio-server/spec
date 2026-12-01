@@ -8,4 +8,9 @@ templates:
 packages: 
 - silo
 
-properties: {}
+properties: 
+  root_user:
+    default: admin
+    description: root access key
+  root_password:
+    description: root secret key
