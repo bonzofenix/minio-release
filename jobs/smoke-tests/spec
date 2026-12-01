@@ -35,4 +35,4 @@ properties:
     default: minio-smoke
   app_name:
     description: Name and route host of the pushed app
-    default: minio-probe
+    default: test-app

@@ -1,10 +1,19 @@
-.PHONY: unit smoke deploy
+OPS ?= -o manifest/ops/cf-smoke-tests.yml
 
-unit:
+.DEFAULT_GOAL := help
+.PHONY: help unit smoke deploy run-smoke-tests
+
+help: ## List targets
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+unit: ## Offline manifest checks (bats)
 	bats test/manifest.bats
 
-smoke:
+smoke: ## Smoke tests against the deployed minio (bats, includes the errand)
 	bats test/smoke.bats
 
-deploy:
-	bosh create-release --force && bosh upload-release && bosh -d minio deploy manifest/minio.yml -l vars/local.yml
+deploy: ## Build + upload dev release, deploy minio with the smoke-tests errand
+	bosh create-release --force && bosh upload-release && bosh -n -d minio deploy manifest/minio.yml -l vars/local.yml $(OPS)
+
+run-smoke-tests: ## Run only the smoke-tests errand (pushes test-app to CF)
+	bosh -d minio run-errand smoke-tests

@@ -21,7 +21,7 @@ CURL_K=<%= p("cf_skip_ssl_validation") ? "-k" : "" %>
 
 cleanup() {
   cf delete "$APP" -f -r || true
-  cf unbind-security-group "$ASG" "$ORG" --space "$SPACE" --lifecycle running || true
+  cf unbind-security-group "$ASG" "$ORG" "$SPACE" --lifecycle running || true
   cf delete-security-group "$ASG" -f || true
 }
 trap cleanup EXIT
