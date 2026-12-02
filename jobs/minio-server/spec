@@ -26,3 +26,6 @@ properties:
     description: root access key
   root_password:
     description: root secret key
+  allow_root_drive:
+    default: false
+    description: Accept drives on the root filesystem (dev/Docker CPI only)

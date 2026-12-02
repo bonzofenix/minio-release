@@ -21,8 +21,9 @@ s3_status() {
   [ "$output" = "403" ]
 }
 
-@test "smoke-tests errand passes" {
-  run bosh -d minio run-errand smoke-tests
-  echo "$output" >&3
+@test "minio runs as a 4-drive erasure-coded cluster" {
+  run remote 'sudo cat /var/vcap/store/minio-server/.minio.sys/format.json'
   [ "$status" -eq 0 ]
+  [ "$(echo "$output" | jq -r .format)" = "xl" ]
+  [ "$(echo "$output" | jq '.xl.sets | flatten | length')" -eq 4 ]
 }

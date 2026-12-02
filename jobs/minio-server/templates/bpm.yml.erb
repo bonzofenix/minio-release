@@ -13,3 +13,6 @@ processes:
   env:
     MINIO_ROOT_USER: <%= p("root_user") %>
     MINIO_ROOT_PASSWORD: <%= p("root_password") %>
+<% if p("allow_root_drive") -%>
+    MINIO_CI_CD: "on"
+<% end -%>

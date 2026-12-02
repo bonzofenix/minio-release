@@ -1,4 +1,4 @@
-OPS ?= -o manifest/ops/cf-smoke-tests.yml
+OPS ?= -o manifest/ops/cf-smoke-tests.yml -o manifest/ops/bosh-lite.yml
 
 .DEFAULT_GOAL := help
 .PHONY: help unit smoke deploy run-smoke-tests
