@@ -4,9 +4,12 @@ name: minio-server
 templates: 
   bpm.yml.erb: config/bpm.yml
 
-
 packages: 
 - silo
+
+consumes:
+- name: minio
+  type: minio
 
 provides:
 - name: minio

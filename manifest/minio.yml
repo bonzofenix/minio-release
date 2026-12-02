@@ -21,7 +21,7 @@ update:
 
 instance_groups:
 - name: minio-server
-  instances: 1
+  instances: ((minio_instances))
   azs: ((azs))
   vm_type: ((vm_type))
   persistent_disk_type: ((disk_type))

@@ -26,7 +26,7 @@ properties:
     description: Password for cf_username
   cf_skip_ssl_validation:
     description: Skip TLS validation against the CF API and app route
-    default: true
+    default: false
   org:
     description: CF org to push the test app into
     default: system

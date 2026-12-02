@@ -3,3 +3,4 @@ vm_type: default
 disk_type: default
 network: default
 cf_api: https://api.10.245.0.34.sslip.io
+minio_instances: 4
