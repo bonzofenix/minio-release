@@ -3,7 +3,8 @@ name: smoke-tests
 
 description: >
   Errand. Pushes test-app to Cloud Foundry and checks that the app can
-  reach MinIO through the CF network (app -> ASG -> minio-server).
+  put, get and delete an object in MinIO through the CF network
+  (app -> ASG -> minio-server).
 
 templates:
   run.erb: bin/run

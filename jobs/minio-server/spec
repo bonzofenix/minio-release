@@ -16,6 +16,8 @@ provides:
   type: minio
   properties:
   - port
+  - root_user
+  - root_password
 
 properties: 
   port:

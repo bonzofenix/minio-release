@@ -1,5 +1,5 @@
 #!/bin/bash
-# smoke-tests errand: push test-app to CF and verify it reaches MinIO.
+# smoke-tests errand: push test-app to CF and verify it can put/get/delete objects in MinIO.
 set -euo pipefail
 <% require "shellwords"; q = ->(v) { Shellwords.escape(v.to_s) } -%>
 
@@ -40,10 +40,12 @@ cf bind-security-group "$ASG" "$ORG" --space "$SPACE" --lifecycle running
 cf push "$APP" -p /var/vcap/packages/test-app/bin -b binary_buildpack \
   -c ./test-app -m 64M -k 256M --no-start
 cf set-env "$APP" MINIO_URL "$MINIO_URL"
+cf set-env "$APP" MINIO_ACCESS_KEY <%= q.(link("minio").p("root_user")) %> >/dev/null
+cf set-env "$APP" MINIO_SECRET_KEY <%= q.(link("minio").p("root_password")) %> >/dev/null
 cf start "$APP"
 
 body=$(curl -sS $CURL_K --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors \
   "https://${APP}.${DOMAIN}/")
 echo "app says: ${body}"
-[ "$body" = "minio ok" ] || { echo "FAIL: expected 'minio ok'"; exit 1; }
+[ "$body" = "put/get/delete ok" ] || { echo "FAIL: expected 'put/get/delete ok'"; exit 1; }
 echo PASS

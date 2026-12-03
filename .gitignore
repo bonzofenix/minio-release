@@ -14,3 +14,6 @@ blobs
 *~
 *#
 #*
+
+# Go deps: vendored at build time (make vendor), pinned by go.sum
+src/test-app/vendor/
