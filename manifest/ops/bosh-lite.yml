@@ -1,0 +1,4 @@
+# Docker CPI / bosh-lite: persistent disks share the root filesystem.
+- type: replace
+  path: /instance_groups/name=minio-server/jobs/name=minio-server/properties/allow_root_drive?
+  value: true
