@@ -1,11 +1,11 @@
 ---
 name: minio-server
 
-templates: 
+templates:
   bpm.yml.erb: config/bpm.yml
   post-start.erb: bin/post-start
 
-packages: 
+packages:
 - silo
 
 consumes:
@@ -20,15 +20,20 @@ provides:
   - root_user
   - root_password
 
-properties: 
+properties:
   port:
+    description: S3 API port
     default: 9000
-    description: Port for MinIO's S3 API
+  console_port:
+    description: Web console port
+    default: 9001
   root_user:
+    description: Root access key
     default: admin
-    description: root access key
   root_password:
-    description: root secret key
+    description: Root secret key
   allow_root_drive:
+    description: >
+      Accept drives on the root filesystem. Sets MINIO_CI_CD, which also
+      relaxes other production checks, so only use it on bosh-lite/Docker CPI.
     default: false
-    description: Accept drives on the root filesystem (dev/Docker CPI only)

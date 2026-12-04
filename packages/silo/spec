@@ -1,7 +1,5 @@
 ---
 name: silo
 
-dependencies: []
-
-files: 
+files:
 - silo/silo_20261112000000.0.0_linux_amd64.tar.gz
