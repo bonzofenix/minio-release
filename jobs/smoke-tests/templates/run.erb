@@ -1,7 +1,13 @@
 #!/bin/bash
-# smoke-tests errand: push test-app to CF and verify it can put/get/delete objects in MinIO.
+# Push test-app to CF; it writes to MinIO through one node and reads through all.
 set -euo pipefail
-<% require "shellwords"; q = ->(v) { Shellwords.escape(v.to_s) } -%>
+<%
+  require "shellwords"
+  q = ->(v) { Shellwords.escape(v.to_s) }
+  minio = link("minio")
+  port = minio.p("port")
+  ips = minio.instances.sort_by(&:index).map(&:address)
+-%>
 
 export PATH=/var/vcap/packages/cf-cli/bin:$PATH
 export CF_HOME=/var/vcap/data/smoke-tests/cf-home
@@ -11,9 +17,7 @@ API=<%= q.(p("cf_api")) %>
 ORG=<%= q.(p("org")) %>
 SPACE=<%= q.(p("space")) %>
 APP=<%= q.(p("app_name")) %>
-MINIO_IP=<%= q.(link("minio").instances.first.address) %>
-MINIO_PORT=<%= q.(link("minio").p("port")) %>
-MINIO_URL="http://${MINIO_IP}:${MINIO_PORT}"
+MINIO_URLS=<%= q.(ips.map { |ip| "http://#{ip}:#{port}" }.join(",")) %>
 DOMAIN=${API#*://api.}
 ASG=minio-smoke
 SKIP_SSL=<%= p("cf_skip_ssl_validation") ? "--skip-ssl-validation" : "" %>
@@ -31,27 +35,27 @@ cf auth <%= q.(p("cf_username")) %> <%= q.(p("cf_password")) %>
 cf create-space "$SPACE" -o "$ORG"
 cf target -o "$ORG" -s "$SPACE"
 
-# App containers are firewalled: allow egress to MinIO only.
+# App egress is firewalled; open the MinIO port on every node.
 asg_file=$(mktemp)
-echo "[{\"protocol\":\"tcp\",\"destination\":\"${MINIO_IP}\",\"ports\":\"${MINIO_PORT}\"}]" > "$asg_file"
+cat > "$asg_file" <<'JSON'
+<%= JSON.generate(ips.map { |ip| { protocol: "tcp", destination: ip, ports: port.to_s } }) %>
+JSON
 cf create-security-group "$ASG" "$asg_file" || cf update-security-group "$ASG" "$asg_file"
 cf bind-security-group "$ASG" "$ORG" --space "$SPACE" --lifecycle running
 
 cf push "$APP" -p /var/vcap/packages/test-app/bin -b binary_buildpack \
   -c ./test-app -m 64M -k 256M --no-start
-cf set-env "$APP" MINIO_URL "$MINIO_URL"
-cf set-env "$APP" MINIO_ACCESS_KEY <%= q.(link("minio").p("root_user")) %> >/dev/null
-cf set-env "$APP" MINIO_SECRET_KEY <%= q.(link("minio").p("root_password")) %> >/dev/null
+cf set-env "$APP" MINIO_URLS "$MINIO_URLS"
+cf set-env "$APP" MINIO_ACCESS_KEY <%= q.(minio.p("root_user")) %> >/dev/null
+cf set-env "$APP" MINIO_SECRET_KEY <%= q.(minio.p("root_password")) %> >/dev/null
 cf start "$APP"
 
-# Retry in bash, not curl: curl --retry appends every attempt's body to stdout.
-# Dynamic ASGs reach the cell on its next sync (~60s); until then egress to
-# MinIO is REJECTed, so the app reports "connection refused".
+# New ASGs reach the cell on its next sync (~60s); until then MinIO refuses.
 for attempt in $(seq 1 12); do
-  body=$(curl -sS $CURL_K --max-time 15 "https://${APP}.${DOMAIN}/" || true)
+  body=$(curl -sS $CURL_K --max-time 30 "https://${APP}.${DOMAIN}/" || true)
   echo "attempt ${attempt}: ${body}"
   [ "$body" = "put/get/delete ok" ] && break
   sleep 5
 done
-[ "$body" = "put/get/delete ok" ] || { echo "FAIL: expected 'put/get/delete ok'"; exit 1; }
+[ "$body" = "put/get/delete ok" ] || { echo "FAIL"; exit 1; }
 echo PASS
