@@ -1,13 +1,9 @@
 #!/bin/bash
-# bosh runs this after monit starts the job; the instance only counts as
-# updated once it exits 0. Wait for this node's liveness probe.
-#
-# Deliberately not /minio/health/cluster (quorum): instances update one at a
-# time, so on a first deploy node 0 would wait for peers that bosh has not
-# started yet, and the deploy would deadlock.
+# Wait for this node only. Checking cluster quorum here would deadlock the
+# first deploy: bosh starts nodes one by one.
 for _ in $(seq 1 60); do
   curl -fsS --max-time 2 -o /dev/null "http://127.0.0.1:<%= p("port") %>/minio/health/live" && exit 0
   sleep 2
 done
-echo "minio-server did not become live within 120s" >&2
+echo "minio-server not live after 120s" >&2
 exit 1
