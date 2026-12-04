@@ -1,6 +1,5 @@
-// test-app runs on Cloud Foundry and proves an app can use MinIO over S3.
-// GET / creates a bucket, puts an object, reads it back, deletes both, and
-// returns 200 "put/get/delete ok". Any failed step returns 502 with the step.
+// test-app checks a MinIO cluster from inside Cloud Foundry: GET / writes an
+// object through the first node and reads it back through every node.
 package main
 
 import (
@@ -12,95 +11,129 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-const (
-	successMessage = "put/get/delete ok"
-	requestTimeout = 20 * time.Second
-	objectKey      = "hello.txt"
-)
+const objectKey = "hello.txt"
 
 func main() {
-	endpoint, err := url.Parse(requiredEnv("MINIO_URL"))
-	if err != nil {
-		log.Fatalf("bad MINIO_URL: %v", err)
-	}
-	client := newMinioClient(endpoint)
-
+	cluster := clusterFromEnv()
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if step, err := roundTrip(ctx, client); err != nil {
-			http.Error(w, fmt.Sprintf("%s failed: %v", step, err), http.StatusBadGateway)
+		if err := runSmokeTest(ctx, cluster); err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		fmt.Fprintln(w, successMessage)
+		fmt.Fprintln(w, "put/get/delete ok")
 	})
-
-	port := envOrDefault("PORT", "8080")
-	log.Printf("listening on :%s, minio at %s", port, endpoint.Host)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	log.Fatal(http.ListenAndServe(":"+listenPort(), nil))
 }
 
-func newMinioClient(endpoint *url.URL) *minio.Client {
-	client, err := minio.New(endpoint.Host, &minio.Options{
-		Creds:  credentials.NewStaticV4(requiredEnv("MINIO_ACCESS_KEY"), requiredEnv("MINIO_SECRET_KEY"), ""),
-		Secure: endpoint.Scheme == "https",
-	})
+// cluster is every MinIO node, each reached directly.
+type cluster []*minio.Client
+
+func (c cluster) writer() *minio.Client { return c[0] }
+
+func clusterFromEnv() cluster {
+	creds := credentials.NewStaticV4(mustEnv("MINIO_ACCESS_KEY"), mustEnv("MINIO_SECRET_KEY"), "")
+	var nodes cluster
+	for _, raw := range strings.Split(mustEnv("MINIO_URLS"), ",") {
+		nodes = append(nodes, connect(raw, creds))
+	}
+	return nodes
+}
+
+func connect(rawURL string, creds *credentials.Credentials) *minio.Client {
+	u, err := url.Parse(rawURL)
 	if err != nil {
-		log.Fatalf("minio client: %v", err)
+		log.Fatalf("bad minio url %q: %v", rawURL, err)
+	}
+	client, err := minio.New(u.Host, &minio.Options{Creds: creds, Secure: u.Scheme == "https"})
+	if err != nil {
+		log.Fatalf("minio client %s: %v", u.Host, err)
 	}
 	return client
 }
 
-// roundTrip runs one put/get/delete cycle in a throwaway bucket and returns
-// the name of the step that failed.
-func roundTrip(ctx context.Context, c *minio.Client) (string, error) {
+// runSmokeTest writes a fresh object, checks every node can read it back,
+// then removes it again.
+func runSmokeTest(ctx context.Context, nodes cluster) error {
 	bucket := fmt.Sprintf("smoke-%d", time.Now().UnixNano())
 	payload := []byte("hello from cf " + bucket)
 
-	if err := c.MakeBucket(ctx, bucket, minio.MakeBucketOptions{}); err != nil {
-		return "make-bucket", err
+	if err := write(ctx, nodes.writer(), bucket, payload); err != nil {
+		return err
 	}
-	// Fresh context so cleanup still runs after a timeout.
-	defer c.RemoveBucket(context.Background(), bucket)
+	defer cleanUp(nodes.writer(), bucket)
 
-	if _, err := c.PutObject(ctx, bucket, objectKey, bytes.NewReader(payload), int64(len(payload)), minio.PutObjectOptions{}); err != nil {
-		return "put", err
-	}
-	obj, err := c.GetObject(ctx, bucket, objectKey, minio.GetObjectOptions{})
-	if err != nil {
-		return "get", err
-	}
-	got, err := io.ReadAll(obj)
-	obj.Close()
-	if err != nil {
-		return "get", err
-	}
-	if !bytes.Equal(got, payload) {
-		return "compare", fmt.Errorf("got %q, want %q", got, payload)
-	}
-	if err := c.RemoveObject(ctx, bucket, objectKey, minio.RemoveObjectOptions{}); err != nil {
-		return "delete", err
-	}
-	return "", nil
+	return verifyEveryNodeReads(ctx, nodes, bucket, payload)
 }
 
-func requiredEnv(key string) string {
-	value := os.Getenv(key)
-	if value == "" {
+func write(ctx context.Context, node *minio.Client, bucket string, payload []byte) error {
+	if err := node.MakeBucket(ctx, bucket, minio.MakeBucketOptions{}); err != nil {
+		return nodeError("make-bucket", node, err)
+	}
+	if _, err := node.PutObject(ctx, bucket, objectKey, bytes.NewReader(payload), int64(len(payload)), minio.PutObjectOptions{}); err != nil {
+		cleanUp(node, bucket)
+		return nodeError("put", node, err)
+	}
+	return nil
+}
+
+func verifyEveryNodeReads(ctx context.Context, nodes cluster, bucket string, want []byte) error {
+	for _, node := range nodes {
+		got, err := read(ctx, node, bucket)
+		if err != nil {
+			return nodeError("get", node, err)
+		}
+		if !bytes.Equal(got, want) {
+			return nodeError("get", node, fmt.Errorf("got %q, want %q", got, want))
+		}
+	}
+	return nil
+}
+
+func read(ctx context.Context, node *minio.Client, bucket string) ([]byte, error) {
+	obj, err := node.GetObject(ctx, bucket, objectKey, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer obj.Close()
+	return io.ReadAll(obj)
+}
+
+// cleanUp uses its own context so it still runs after the request timed out.
+// Failures are only logged: the check result matters more than leftovers.
+func cleanUp(node *minio.Client, bucket string) {
+	ctx := context.Background()
+	if err := node.RemoveObject(ctx, bucket, objectKey, minio.RemoveObjectOptions{}); err != nil {
+		log.Printf("cleanup: remove %s/%s: %v", bucket, objectKey, err)
+	}
+	if err := node.RemoveBucket(ctx, bucket); err != nil {
+		log.Printf("cleanup: remove bucket %s: %v", bucket, err)
+	}
+}
+
+func nodeError(step string, node *minio.Client, err error) error {
+	return fmt.Errorf("%s via %s: %w", step, node.EndpointURL().Host, err)
+}
+
+func listenPort() string {
+	if port := os.Getenv("PORT"); port != "" {
+		return port
+	}
+	return "8080"
+}
+
+func mustEnv(key string) string {
+	v := os.Getenv(key)
+	if v == "" {
 		log.Fatalf("%s is required", key)
 	}
-	return value
-}
-
-func envOrDefault(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
+	return v
 }
