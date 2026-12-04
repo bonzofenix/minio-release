@@ -1,27 +1,32 @@
 # minio-release
 
-BOSH release for an S3-compatible object store (ex: MinIO, now Silo)
-Used as:
-- blobstore for buildpacks
-- droplets
-- packages 
-- resources
+BOSH release for a MinIO-compatible S3 object store
 
 ## Why Silo instead of upstream MinIO
 
-Upstream MinIO community edition is archived and unmaintained, no cluster option
+The MinIO community edition is archived, so it gets no more security fixes.
+This release ships [PGSTY Silo](https://github.com/pgsty/silo), a maintained
+fork of the MinIO server. Same binary interface, same S3 API.
 
-- `github.com/minio/minio` is archived
-- last release: `RELEASE.2025-10-15T17-29-55Z`
+## Jobs
 
-This release ships [PGSTY Silo](https://github.com/pgsty/silo), a maintained fork of the MinIO server
-- receives security backports.
+- `minio-server`: one MinIO node per instance. All instances form one
+  cluster; each node finds its peers through its own `minio` link. A
+  `post-start` script waits until the node is live before bosh moves on.
+- `smoke-tests` (errand): pushes `test-app` to CF. The app writes an object
+  through one node and reads it back through every node.
 
-
-
-
-## Testing
+## Deploy
 
 ```sh
-./test/smoke.sh   # requires a deployed `minio` deployment
+make deploy            # build + upload a dev release, then deploy
+make run-smoke-tests   # run the errand (needs CF on the same network)
+make unit              # offline job template tests
 ```
+
+`manifest/minio.yml` needs the vars in `vars/local.yml`. Ops files:
+
+- `manifest/ops/bosh-lite.yml`: Docker CPI only. Docker puts persistent
+  disks on the root filesystem, which MinIO refuses unless
+  `allow_root_drive` is set.
+- `manifest/ops/cf-smoke-tests.yml`: adds the smoke-tests errand.
