@@ -48,8 +48,14 @@ class Render
 end
 
 class MinioServerBpmTest < Minitest::Test
-  def bpm(props = {})
-    YAML.safe_load(Render.call("minio-server", "bpm.yml.erb", properties: { "root_password" => "pw" }.merge(props)))
+  def bpm(props = {}, minio_ips: %w[10.0.0.1 10.0.0.2])
+    YAML.safe_load(Render.call("minio-server", "bpm.yml.erb", properties: { "root_password" => "pw" }.merge(props), minio_ips: minio_ips))
+  end
+
+  # MinIO rejects a URL-style drive when it is the only one.
+  def test_single_node_uses_a_plain_path
+    args = bpm({}, minio_ips: %w[10.0.0.1])["processes"][0]["args"]
+    assert_equal ["server", "/var/vcap/store/minio-server"], args.first(2)
   end
 
   def test_every_peer_is_a_drive

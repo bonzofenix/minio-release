@@ -3,8 +3,13 @@ processes:
   executable: /var/vcap/packages/silo/bin/silo
   args:
   - server
-<% link("minio").instances.sort_by(&:index).each do |i| -%>
+<% peers = link("minio").instances.sort_by(&:index) -%>
+<% if peers.size == 1 -%>
+  - /var/vcap/store/minio-server
+<% else -%>
+<% peers.each do |i| -%>
   - http://<%= i.address %>:<%= p("port") %>/var/vcap/store/minio-server
+<% end -%>
 <% end -%>
   - --address=:<%= p("port") %>
   - --console-address=:<%= p("console_port") %>
