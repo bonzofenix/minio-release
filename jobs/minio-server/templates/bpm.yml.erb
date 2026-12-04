@@ -11,8 +11,8 @@ processes:
   - --certs-dir=/var/vcap/data/minio-server/certs
   persistent_disk: true
   env:
-    MINIO_ROOT_USER: <%= p("root_user") %>
-    MINIO_ROOT_PASSWORD: <%= p("root_password") %>
+    MINIO_ROOT_USER: <%= p("root_user").to_json %>
+    MINIO_ROOT_PASSWORD: <%= p("root_password").to_json %>
 <% if p("allow_root_drive") -%>
     MINIO_CI_CD: "on"
 <% end -%>
