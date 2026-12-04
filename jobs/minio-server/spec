@@ -3,6 +3,7 @@ name: minio-server
 
 templates: 
   bpm.yml.erb: config/bpm.yml
+  post-start.erb: bin/post-start
 
 packages: 
 - silo
