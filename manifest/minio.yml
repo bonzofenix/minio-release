@@ -6,7 +6,6 @@ releases:
 - name: bpm
   version: latest
 
-
 stemcells:
 - alias: default
   os: ubuntu-noble
