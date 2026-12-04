@@ -44,8 +44,14 @@ cf set-env "$APP" MINIO_ACCESS_KEY <%= q.(link("minio").p("root_user")) %> >/dev
 cf set-env "$APP" MINIO_SECRET_KEY <%= q.(link("minio").p("root_password")) %> >/dev/null
 cf start "$APP"
 
-body=$(curl -sS $CURL_K --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors \
-  "https://${APP}.${DOMAIN}/")
-echo "app says: ${body}"
+# Retry in bash, not curl: curl --retry appends every attempt's body to stdout.
+# Dynamic ASGs reach the cell on its next sync (~60s); until then egress to
+# MinIO is REJECTed, so the app reports "connection refused".
+for attempt in $(seq 1 12); do
+  body=$(curl -sS $CURL_K --max-time 15 "https://${APP}.${DOMAIN}/" || true)
+  echo "attempt ${attempt}: ${body}"
+  [ "$body" = "put/get/delete ok" ] && break
+  sleep 5
+done
 [ "$body" = "put/get/delete ok" ] || { echo "FAIL: expected 'put/get/delete ok'"; exit 1; }
 echo PASS
